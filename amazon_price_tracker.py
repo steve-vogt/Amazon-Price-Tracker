@@ -1,4 +1,4 @@
-# amazon_price_tracker.py - V33 (EXE Packaging Fix)
+# amazon_price_tracker.py - V36 (Alert accuracy + update banner + recall precision)
 #
 # ZERO-SETUP: Just run this file. It auto-installs everything it needs.
 #   Windows: Double-click this file (or run: python amazon_price_tracker.py)
@@ -191,7 +191,7 @@ except ImportError:
     TRAY_AVAILABLE = False
 
 DB_NAME = 'tracker.db'
-APP_VERSION = 33
+APP_VERSION = 36
 GITHUB_REPO = 'steve-vogt/amazon-price-tracker'
 TITLE_MAX_LENGTH = 77
 ALERT_COOLDOWN_HOURS = 12
@@ -218,13 +218,18 @@ executor = ThreadPoolExecutor(max_workers=2)
 # ============================================================
 _latest_version_cache = {'version': None, 'url': None, 'checked': None}
 
-def check_for_updates():
-    """Check GitHub for a newer version. Returns (latest_version, download_url) or (None, None)."""
+def check_for_updates(force_refresh=False):
+    """Check GitHub for a newer version. Returns (latest_version, download_url) or (None, None).
+    Only returns a version when it is strictly greater than APP_VERSION — a cached result equal to
+    the current version must NOT trigger the update banner (this was the v35-stuck-banner bug)."""
     if not GITHUB_REPO:
         return None, None
-    # Only check once per day
-    if _latest_version_cache['checked'] and (datetime.now() - _latest_version_cache['checked']).total_seconds() < 86400:
-        return _latest_version_cache['version'], _latest_version_cache['url']
+    # Cache hit: only surface the cached version if it actually beats APP_VERSION.
+    if not force_refresh and _latest_version_cache['checked'] and (datetime.now() - _latest_version_cache['checked']).total_seconds() < 86400:
+        cached_ver = _latest_version_cache['version']
+        if cached_ver and cached_ver > APP_VERSION:
+            return cached_ver, _latest_version_cache['url']
+        return None, None
     try:
         resp = requests.get(
             f'https://api.github.com/repos/{GITHUB_REPO}/releases/latest',
@@ -275,6 +280,7 @@ def migrate_database():
         ('recall_scan_frequency', 'TEXT', '"daily"'),
         ('last_recall_scan', 'DATETIME', 'NULL'),
         ('run_at_startup', 'BOOLEAN', '0'),
+        ('dismissed_update_version', 'INTEGER', '0'),
     ]
     
     products_columns = [
@@ -357,6 +363,27 @@ def migrate_database():
             cursor.execute("INSERT INTO _migrations VALUES ('v25_fix_expiration', ?)", (datetime.now().isoformat(),))
     except Exception as e:
         logger.warning(f"Migration note: {e}")
+
+    # V36 migration: Clear auto-set target prices that were causing $0.01 alert spam.
+    # Older versions auto-set target_price = purchase_price - $0.01 on every email import,
+    # which fired "🎯 target hit" alerts on any 1-cent price drop. Detect that exact pattern
+    # and clear it. Targets the user set themselves (any other value) are left alone.
+    try:
+        cursor.execute("SELECT 1 FROM _migrations WHERE name='v36_clear_auto_target'")
+        if not cursor.fetchone():
+            cursor.execute("""
+                UPDATE products
+                SET target_price = NULL
+                WHERE source = 'email'
+                  AND purchase_price IS NOT NULL
+                  AND target_price IS NOT NULL
+                  AND ABS((purchase_price - 0.01) - target_price) < 0.005
+            """)
+            if cursor.rowcount > 0:
+                logger.info(f"Migration V36: Cleared auto-set target_price on {cursor.rowcount} products (was firing penny-drop spam)")
+            cursor.execute("INSERT INTO _migrations VALUES ('v36_clear_auto_target', ?)", (datetime.now().isoformat(),))
+    except Exception as e:
+        logger.warning(f"Migration V36 note: {e}")
     
     conn.commit()
     conn.close()
@@ -369,6 +396,10 @@ LAYOUT_TPL = """
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Amazon Price Tracker</title>
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect x='6' y='22' width='52' height='36' rx='4' fill='%23e87400'/><rect x='6' y='22' width='52' height='36' rx='4' fill='none' stroke='%23b35900' stroke-width='2'/><path d='M20 22V14a12 12 0 0 1 24 0v8' fill='none' stroke='%23b35900' stroke-width='3' stroke-linecap='round'/><rect x='22' y='32' width='20' height='4' rx='2' fill='white' opacity='0.6'/><rect x='28' y='28' width='8' height='12' rx='2' fill='white' opacity='0.4'/><text x='32' y='50' text-anchor='middle' font-size='12' fill='white' font-weight='bold'>$</text></svg>">
+    <script>
+        // Apply saved theme synchronously BEFORE first paint to prevent flash-of-wrong-theme.
+        (function(){try{var t=localStorage.getItem('theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}})();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
     <style>
         :root{--bg:#fafbfc;--text:#1a1d21;--card:#ffffff;--border:#e1e4e8;--accent:#e87400;--accent-glow:rgba(232,116,0,0.12);--success:#1a7f37;--danger:#cf222e;--warning:#bf8700;--info:#0969da;--muted:#656d76;--surface:#f6f8fa;--shadow:0 1px 3px rgba(0,0,0,0.06),0 1px 2px rgba(0,0,0,0.04);--shadow-lg:0 4px 24px rgba(0,0,0,0.08);--radius:12px;--radius-sm:8px}
@@ -547,7 +578,7 @@ LAYOUT_TPL = """
     </footer>
     </div>
     <script>
-        document.addEventListener('DOMContentLoaded',()=>{try{const t=localStorage.getItem('theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}document.querySelectorAll('.flash').forEach(f=>{setTimeout(()=>{f.style.transition='opacity 0.4s';f.style.opacity='0';setTimeout(()=>f.remove(),400)},6000)})});
+        document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('.flash').forEach(f=>{setTimeout(()=>{f.style.transition='opacity 0.4s';f.style.opacity='0';setTimeout(()=>f.remove(),400)},6000)})});
         async function checkProduct(id,btn){
             const status=document.getElementById('status-'+id),orig=btn.innerHTML;
             btn.disabled=true;btn.innerHTML='<div class="loader"></div>';
@@ -615,6 +646,29 @@ LAYOUT_TPL = """
             try{const r=await fetch('/api/dismiss-recall/'+pid,{method:'POST'});const d=await r.json();if(d.success)location.reload();}
             catch(e){alert('❌ '+e.message);}
         }
+        async function dismissUpdate(ver){
+            try{const r=await fetch('/api/dismiss-update/'+ver,{method:'POST'});const d=await r.json();if(d.success){const b=document.getElementById('update-banner');if(b)b.remove();}}
+            catch(e){}
+        }
+        async function checkForUpdates(btn){
+            const orig=btn.innerHTML;btn.disabled=true;btn.innerHTML='<div class="loader"></div> Checking...';
+            const status=document.getElementById('update-status');
+            if(status)status.innerHTML='';
+            try{
+                const r=await fetch('/api/check-for-updates',{method:'POST'});
+                const d=await r.json();
+                if(d.success){
+                    if(d.update_available){
+                        if(status)status.innerHTML='🆕 v'+d.latest_version+' is available! <a href="'+d.url+'" target="_blank" style="color:var(--info);">Download</a>';
+                    }else{
+                        if(status)status.innerHTML='<span style="color:var(--success);">✓ You are on the latest version</span>';
+                    }
+                }else{
+                    if(status)status.innerHTML='<span style="color:var(--danger);">⚠ Could not check (offline?)</span>';
+                }
+            }catch(e){if(status)status.innerHTML='<span style="color:var(--danger);">⚠ '+e.message+'</span>';}
+            btn.disabled=false;btn.innerHTML=orig;
+        }
     </script>
 </body>
 </html>
@@ -624,9 +678,12 @@ INDEX_TPL = """
 {% extends "layout" %}
 {% block content %}
 {% if update_available %}
-<div style="background:linear-gradient(135deg,rgba(9,105,218,0.12),rgba(9,105,218,0.06));border:1px solid rgba(9,105,218,0.25);color:var(--text);padding:12px 18px;border-radius:8px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;font-size:0.88em;">
+<div id="update-banner" style="background:linear-gradient(135deg,rgba(9,105,218,0.12),rgba(9,105,218,0.06));border:1px solid rgba(9,105,218,0.25);color:var(--text);padding:12px 18px;border-radius:8px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;font-size:0.88em;">
     <span>🆕 <strong>Update available:</strong> v{{ update_version }} (you have v{{ current_version }})</span>
-    <a href="{{ update_url }}" target="_blank" style="background:rgba(9,105,218,0.15);color:var(--info);padding:6px 14px;border-radius:6px;text-decoration:none;font-weight:600;font-size:0.9em;border:1px solid rgba(9,105,218,0.3);">Download Update</a>
+    <div style="display:flex;gap:8px;align-items:center;">
+        <a href="{{ update_url }}" target="_blank" style="background:rgba(9,105,218,0.15);color:var(--info);padding:6px 14px;border-radius:6px;text-decoration:none;font-weight:600;font-size:0.9em;border:1px solid rgba(9,105,218,0.3);">Download Update</a>
+        <button onclick="dismissUpdate({{update_version}})" style="background:transparent;border:1px solid var(--border);color:var(--muted);padding:6px 10px;border-radius:6px;cursor:pointer;font-size:0.85em;" title="Dismiss this version">✕</button>
+    </div>
 </div>
 {% endif %}
 <div class="stats-grid">
@@ -1013,7 +1070,15 @@ SETTINGS_TPL = """
                 <label style="margin:0;font-size:0.85em;font-weight:600;white-space:nowrap;">Run at Windows Startup</label>
                 <select name="run_at_startup" style="width:80px;"><option value="0" {{ 'selected' if not settings.run_at_startup }}>Off</option><option value="1" {{ 'selected' if settings.run_at_startup }}>On</option></select>
             </div>
-            <p style="font-size:0.78em;color:var(--muted);margin:10px 0 0;">When on, the tracker starts automatically when you log into Windows. Runs silently in the system tray.</p>
+            <p style="font-size:0.78em;color:var(--muted);margin:10px 0 16px;">When on, the tracker starts automatically when you log into Windows. Runs silently in the system tray.</p>
+            <div style="border-top:1px solid var(--border);padding-top:14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+                <div>
+                    <div style="font-size:0.85em;font-weight:600;">App Version</div>
+                    <div style="font-size:0.78em;color:var(--muted);margin-top:2px;">Currently running v{{ app_version }}</div>
+                    <div id="update-status" style="font-size:0.78em;margin-top:4px;"></div>
+                </div>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="checkForUpdates(this)">🔄 Check for Updates</button>
+            </div>
         </div>
         
         <button class="btn btn-primary" style="width:100%;padding:12px;font-size:0.95em;">💾 Save All Settings</button>
@@ -1114,6 +1179,7 @@ class Settings(Base):
     recall_scan_frequency = Column(String, default="daily")
     last_recall_scan = Column(DateTime, nullable=True)
     run_at_startup = Column(Boolean, default=False)
+    dismissed_update_version = Column(Integer, default=0)
 
 class Product(Base):
     __tablename__ = 'products'
@@ -1170,41 +1236,44 @@ class Product(Base):
         if len(h) > MAX_PRICE_HISTORY: h = h[-MAX_PRICE_HISTORY:]
         self.price_history_json = json.dumps(h)
     
-    def should_alert_new(self, new_price, global_pct=None, global_dollars=None):
+    def should_alert_new(self, new_price, global_pct=None, global_dollars=None, use_global=False):
         """Check if new price drop should trigger alert. Uses purchase_price as reference, falls back to highest_new_price.
-        Requires at least one prior price check to prevent false positives on first scrape."""
+        When use_global=True, ONLY the global thresholds apply (per-item is fully ignored — UI promises this).
+        When use_global=False, only per-item thresholds apply."""
         if not new_price: return False
-        # Must have a previous check to compare against — first scrape establishes baseline only
         if not self.last_checked: return False
-        # Reference price: purchase price, or highest tracked price, or previous price
         ref_price = self.purchase_price or self.highest_new_price or self.prev_new_price
         if not ref_price or ref_price <= 0: return False
-        
-        # Use global thresholds if provided, otherwise use per-item
-        pct_threshold = global_pct if global_pct is not None else self.alert_new_pct
-        dollars_threshold = global_dollars if global_dollars is not None else self.alert_new_dollars
-        
+
+        if use_global:
+            pct_threshold = global_pct
+            dollars_threshold = global_dollars
+        else:
+            pct_threshold = self.alert_new_pct
+            dollars_threshold = self.alert_new_dollars
+
         if pct_threshold:
             drop_pct = (ref_price - new_price) / ref_price * 100
             if drop_pct >= pct_threshold: return True
         if dollars_threshold:
             if ref_price - new_price >= dollars_threshold: return True
         return False
-    
-    def should_alert_used(self, used_price, global_pct=None, global_dollars=None):
-        """Check if used price drop should trigger alert. 
-        Reference: highest_used_price (tracks actual used market), then purchase_price, then prev."""
+
+    def should_alert_used(self, used_price, global_pct=None, global_dollars=None, use_global=False):
+        """Check if used price drop should trigger alert. See should_alert_new for use_global semantics."""
         if not used_price: return False
-        # Must have a previous check to compare against — first scrape establishes baseline only
         if not self.last_checked: return False
         # For used prices, reference the used price history first — purchase_price was for NEW condition
         ref_price = self.highest_used_price or self.purchase_price or self.prev_used_price
         if not ref_price or ref_price <= 0: return False
-        
-        # Use global thresholds if provided, otherwise use per-item
-        pct_threshold = global_pct if global_pct is not None else self.alert_used_pct
-        dollars_threshold = global_dollars if global_dollars is not None else self.alert_used_dollars
-        
+
+        if use_global:
+            pct_threshold = global_pct
+            dollars_threshold = global_dollars
+        else:
+            pct_threshold = self.alert_used_pct
+            dollars_threshold = self.alert_used_dollars
+
         if pct_threshold:
             drop_pct = (ref_price - used_price) / ref_price * 100
             if drop_pct >= pct_threshold: return True
@@ -1590,7 +1659,9 @@ def scan_amazon_orders(email_address, email_password, days_back=32):
 
 async def scrape_with_playwright(asin):
     result = {'new_price': None, 'used_price': None, 'title': None, 'screenshot_main': None, 'screenshot_offers': None, 'error': None}
-    ss_dir = os.path.join(os.getcwd(), 'static', 'screenshots')
+    _app_base = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, 'frozen', False) else __file__))
+    ss_dir = os.path.join(_app_base, 'static', 'screenshots')
+    os.makedirs(ss_dir, exist_ok=True)
     ts = datetime.now().strftime('%Y%m%d_%H%M%S')
     
     # Clean up old screenshots for this ASIN (keep only 2 newest of each type)
@@ -1978,11 +2049,20 @@ def score_recall_match(product_title, recall_data, source='cpsc'):
                      'like','does','just','into','back','after','could','would','which',
                      'first','other','where','still','every','under','while','these','being',
                      'there','those','might','comes','including','contains','found'}
+    # V36: Words that are too generic to be a meaningful match by themselves. They occur in
+    # huge numbers of products and recalls; matching on them alone causes false positives
+    # (e.g. "case" matching a sweater recall to a phone case product).
+    too_generic_for_match = {'case','cover','black','white','blue','green','silver','gold',
+                             'small','medium','large','pack','piece','pieces','clear','box',
+                             'bag','set','kit','plus','plug','cord','cable','stand','holder',
+                             'mount','strap','band','adapter','charger','battery','batteries'}
     product_words = title_words - generic_words
     # Remove brand word from product_words — brand match is scored separately
     # This prevents brand names like "amazon", "basics" from inflating the product type overlap
     if brand:
         product_words.discard(brand)
+    # Distinctive (non-generic) product words — used for stricter overlap requirement
+    distinctive_words = product_words - too_generic_for_match
     
     score = 0
     brand_found = False
@@ -2008,6 +2088,7 @@ def score_recall_match(product_title, recall_data, source='cpsc'):
         # The actual product type words must overlap with the recall product name
         # Take the BEST single-product match (don't accumulate across Products[])
         best_product_score = 0
+        best_distinctive_overlap = 0
         for prod in recall_data.get('Products', []):
             this_product_score = 0
             prod_name = (prod.get('Name', '') or '').lower()
@@ -2029,8 +2110,12 @@ def score_recall_match(product_title, recall_data, source='cpsc'):
             
             # Count meaningful word overlap (not just any 3-letter word)
             overlap = product_words & prod_words
+            distinctive_overlap = distinctive_words & prod_words
             if len(overlap) >= 2:
                 this_product_score += min(len(overlap) * 12, 40)
+                # Bonus for distinctive (non-generic-product-word) overlaps
+                if len(distinctive_overlap) >= 2:
+                    this_product_score += 10
             
             # Model number match (very strong signal)
             model = (prod.get('Model', '') or '').strip()
@@ -2039,6 +2124,7 @@ def score_recall_match(product_title, recall_data, source='cpsc'):
             
             if this_product_score > best_product_score:
                 best_product_score = this_product_score
+                best_distinctive_overlap = len(distinctive_overlap)
         
         if best_product_score > 0:
             product_type_match = True
@@ -2056,11 +2142,13 @@ def score_recall_match(product_title, recall_data, source='cpsc'):
             if 'amazon' in (retailer.get('Name', '') or '').lower():
                 score += 5
         
-        # UPC match would be definitive
+        # UPC match would be definitive (implies brand AND product-type match by definition)
         for upc in recall_data.get('ProductUPCs', []):
             upc_val = (upc.get('UPC', '') or '').strip()
             if upc_val and upc_val in product_title:
                 score = 100  # Definitive match
+                brand_found = True
+                product_type_match = True
         
         # HARD RULE: If brand doesn't match, cap score at 15 (never triggers alert)
         if not brand_found:
@@ -2069,6 +2157,11 @@ def score_recall_match(product_title, recall_data, source='cpsc'):
         # HARD RULE: If product type doesn't overlap, cap score at 30 (below threshold)
         if not product_type_match:
             score = min(score, 30)
+
+        # V36 HARD RULE: If the only overlap is generic product words ("case", "pack", "cover"),
+        # cap below threshold. Real matches share at least one distinctive product word.
+        if best_distinctive_overlap == 0 and score < 100:
+            score = min(score, 45)
     
     elif source == 'fda':
         product_desc = (recall_data.get('product_description', '') or '').lower()
@@ -2102,9 +2195,12 @@ def score_recall_match(product_title, recall_data, source='cpsc'):
                 desc_words.add(w3.lower())
         desc_words -= generic_words
         overlap = product_words & desc_words
+        distinctive_overlap_fda = distinctive_words & desc_words
         if len(overlap) >= 2:
             product_type_match = True
             score += min(len(overlap) * 12, 40)
+            if len(distinctive_overlap_fda) >= 2:
+                score += 10
         
         # Reason overlap (weak signal, capped)
         reason_words = set(re.findall(r'\b[a-z]{4,}\b', reason)) - generic_words
@@ -2119,6 +2215,10 @@ def score_recall_match(product_title, recall_data, source='cpsc'):
         # HARD RULE: Product type must overlap
         if not product_type_match:
             score = min(score, 30)
+
+        # V36 HARD RULE: Cap if only generic words overlap (same as CPSC)
+        if len(distinctive_overlap_fda) == 0:
+            score = min(score, 45)
     
     return min(score, 100)
 
@@ -2393,7 +2493,9 @@ else:
 next_run_time_global = None
 
 @app.route('/static/<path:f>')
-def static_files(f): return send_from_directory('static', f)
+def static_files(f):
+    static_dir = os.path.join(os.path.dirname(os.path.abspath(sys.executable if getattr(sys, 'frozen', False) else __file__)), 'static')
+    return send_from_directory(static_dir, f)
 
 @app.route('/')
 def index():
@@ -2445,6 +2547,9 @@ def index():
         last_run = max([p.last_checked for p in products if p.last_checked], default=None)
         email_configured = bool(settings.email_address and settings.email_password)
         update_ver, update_url = check_for_updates()
+        # Don't show banner if user dismissed this specific version
+        if update_ver and settings.dismissed_update_version and update_ver <= settings.dismissed_update_version:
+            update_ver = None
         return render_template_string(INDEX_TPL, products=products, settings=settings, stats=stats, 
             last_run_time=last_run.strftime("%m/%d %I:%M%p") if last_run else "Never",
             next_run_time=next_run_time_global.strftime("%I:%M%p") if next_run_time_global else None, 
@@ -2509,7 +2614,9 @@ def api_scan_orders():
                         existing.order_date = order.get('order_date')
                         if order.get('item_price'):
                             existing.purchase_price = order['item_price']
-                            existing.target_price = order['item_price'] - 0.01
+                            # NOTE: target_price intentionally NOT auto-set. Auto-setting it to
+                            # purchase-$0.01 used to fire spam alerts on every penny drop. The
+                            # threshold-based alerts (per-item or global) handle this properly.
                         # Expiration from order date (return window), not import date
                         if st.default_expiration_days > 0:
                             base_date = order.get('order_date') or datetime.now()
@@ -2519,12 +2626,11 @@ def api_scan_orders():
                         already_tracked += 1
                     continue
                 
-                # Get item price and set target price to 1 cent below purchase price
+                # Don't auto-set target_price. The old behavior (purchase - $0.01) caused
+                # spam alerts on every 1-cent price drop. Threshold-based alerts (per-item
+                # or global) handle drops correctly. User can still set target manually.
                 item_price = order.get('item_price')
-                target_price = None
-                if item_price and item_price > 0:
-                    target_price = item_price - 0.01
-                
+
                 # Expiration from order date (return window), not import date
                 base_date = order.get('order_date') or datetime.now()
                 exp = base_date + timedelta(days=st.default_expiration_days) if st.default_expiration_days > 0 else None
@@ -2536,7 +2642,7 @@ def api_scan_orders():
                     order_date=order.get('order_date'),
                     order_id=order.get('order_id'),
                     purchase_price=item_price,
-                    target_price=target_price,
+                    target_price=None,
                     created_at=datetime.now(),
                     expires_at=exp
                 ))
@@ -2730,6 +2836,33 @@ def api_dismiss_recall(pid):
             else:
                 p.recall_status = 'dismissed'
                 return jsonify({'success': True, 'message': 'Recall dismissed'})
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)})
+
+@app.route('/api/dismiss-update/<int:version>', methods=['POST'])
+def api_dismiss_update(version):
+    """Dismiss the update banner for a specific version."""
+    try:
+        with get_session() as s:
+            st = s.query(Settings).first()
+            if st:
+                st.dismissed_update_version = version
+        return jsonify({'success': True})
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)})
+
+@app.route('/api/check-for-updates', methods=['POST'])
+def api_check_for_updates():
+    """Force a fresh check (bypassing the 24h cache) and return the result."""
+    try:
+        ver, url = check_for_updates(force_refresh=True)
+        return jsonify({
+            'success': True,
+            'current_version': APP_VERSION,
+            'latest_version': ver,
+            'update_available': ver is not None,
+            'url': url,
+        })
     except Exception as e:
         return jsonify({'success': False, 'error': str(e)})
 
@@ -3037,7 +3170,7 @@ def run_cycle():
                                 existing.order_date = prod.get('order_date')
                                 if prod.get('item_price'):
                                     existing.purchase_price = prod['item_price']
-                                    existing.target_price = prod['item_price'] - 0.01
+                                    # target_price intentionally not auto-set (see import fix)
                                 if st.default_expiration_days > 0:
                                     base_date = prod.get('order_date') or datetime.now()
                                     existing.expires_at = base_date + timedelta(days=st.default_expiration_days)
@@ -3045,11 +3178,11 @@ def run_cycle():
                         base_date = prod.get('order_date') or datetime.now()
                         exp = base_date + timedelta(days=st.default_expiration_days) if st.default_expiration_days > 0 else None
                         item_price = prod.get('item_price')
-                        target = (item_price - 0.01) if item_price else None
+                        # target_price stays None — threshold alerts handle drops, target is opt-in
                         s.add(Product(asin=prod['asin'], url=f"https://www.amazon.com/dp/{prod['asin']}", 
                             title=prod.get('product_name', f"Loading... {prod['asin']}"), source='email',
                             order_date=prod.get('order_date'), order_id=prod.get('order_id'),
-                            purchase_price=item_price, target_price=target,
+                            purchase_price=item_price, target_price=None,
                             created_at=datetime.now(), expires_at=exp))
                     st.last_email_scan = datetime.now()
                     s.commit()
@@ -3121,8 +3254,8 @@ def run_cycle():
                         if prod.target_price and data['new_price'] <= prod.target_price:
                             alerts.append(f"🎯 NEW ${data['new_price']:.2f} hit target ${prod.target_price:.2f}")
                         
-                        # Threshold check (use global if enabled)
-                        if prod.should_alert_new(data['new_price'], global_new_pct, global_new_dollars):
+                        # Threshold check (use global if enabled, otherwise per-item)
+                        if prod.should_alert_new(data['new_price'], global_new_pct, global_new_dollars, use_global=use_global):
                             ref_price = prod.purchase_price or prod.highest_new_price or prod.prev_new_price
                             if ref_price and ref_price > 0:
                                 drop_pct = (ref_price - data['new_price']) / ref_price * 100
@@ -3135,8 +3268,8 @@ def run_cycle():
                         if prod.target_price and data['used_price'] <= prod.target_price:
                             alerts.append(f"🎯 USED ${data['used_price']:.2f} hit target ${prod.target_price:.2f}")
                         
-                        # Threshold check (use global if enabled)
-                        if prod.should_alert_used(data['used_price'], global_used_pct, global_used_dollars):
+                        # Threshold check (use global if enabled, otherwise per-item)
+                        if prod.should_alert_used(data['used_price'], global_used_pct, global_used_dollars, use_global=use_global):
                             ref_price = prod.highest_used_price or prod.purchase_price or prod.prev_used_price
                             if ref_price and ref_price > 0:
                                 drop_pct = (ref_price - data['used_price']) / ref_price * 100
