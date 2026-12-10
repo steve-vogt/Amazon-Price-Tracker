@@ -1,17 +1,32 @@
 # Amazon Price Tracker
 
-Automatically monitors Amazon prices on items you've purchased and alerts you when prices drop so you can request a price adjustment or time your next buy.
+Watches the price of everything you buy on Amazon while you can still return it, and emails you when it gets cheaper - new or used - so you can return and rebuy, or ask for a price adjustment.
+
+**Latest: v45** - gift cards are no longer tracked, a "% AND $" alert rule, a background "Check all", and a redesigned dashboard. See [What's new in v45](#whats-new-in-v45).
+
+![Dashboard](docs/dashboard.png)
 
 ## What It Does
 
-- **Auto-imports orders from Gmail** - Scans your Amazon order confirmation emails and adds items to tracking automatically
-- **Tracks new and used prices** - Checks both new and used/renewed prices on Amazon
-- **Email alerts** - Sends you an email when prices drop below your thresholds
-- **Recall monitoring** - Scans CPSC and FDA databases for product recalls on everything you've purchased
-- **Per-product or global thresholds** - Set alert rules per item (% drop, $ drop, target price) or apply global thresholds
-- **Screenshots** - Captures Amazon product page screenshots with each price check (requires Playwright)
-- **Auto-update notifications** - Dashboard shows a banner when a newer version is available
-- **Run at startup** - Toggle in Settings to auto-launch when Windows boots (system tray, no console window)
+- **Finds your orders automatically** - reads your Amazon order emails in Gmail and, once you connect your Amazon account, your Your Orders page (Amazon's emails no longer list the items)
+- **Tracks new and used prices** - checks the buy box and every seller's new and used offers, with the used condition (Like New, Very Good...)
+- **Knows your return deadline** - reads Amazon's "Return by" date from the order page and archives items when the window closes
+- **Email alerts** - when a price drops past your rules, with what you paid, the new price and the return deadline
+- **Simple alert rules** - per item or global: % drop, $ drop and target price. Choose whether an item needs **both** the % and the $ (e.g. at least 10% AND at least $5) or **either**
+- **Skips gift cards and balance reloads** - their pages list amounts ($25, $50...), not a price, so they're never tracked or alerted on
+- **Recall monitoring** - checks CPSC and FDA recall databases for everything you've bought
+- **Daily brief (optional)** - one email listing what's cheaper than you paid and which return windows close soon
+- **Screenshots** - captures the product and offers pages with each check (Playwright)
+- **Runs quietly** - system tray app on Windows, optional start at login; or server mode on a NAS/Docker
+- **Update banner** - the dashboard tells you when a newer release is out
+
+## What's new in v45
+
+- **Gift cards and balance reloads are no longer tracked.** A $200 reload used to show as an 87% "drop" because the gift card page lists $25. They're now skipped at import, detected on the page, and any already tracked move to the Archive. Restore one from the Archive if it was flagged by mistake.
+- **"% AND $" alert rule.** Under Settings > Global Alert Thresholds, choose "Alert only when BOTH are met" (default) or "Either". With 10% and $5, a $10 item dropping $1 no longer emails you.
+- **Check all now runs in the background** and sends alerts, instead of keeping the page loading for every item.
+- **New dashboard:** light theme (dark mode still on the toggle), product photos, You paid / New / Used side by side, a price chart, and "Cheaper now" and "Potential savings" totals.
+- **Upgrading:** quit the tracker, replace `amazon_price_tracker.py` with the new one (in your install folder - for the Windows installer that's `%LOCALAPPDATA%\AmazonPriceTracker`), and start it again. Your items and settings carry over.
 
 ## Quick Start
 
@@ -40,12 +55,10 @@ First launch takes 1-2 minutes to set up Playwright (screenshot support). After 
 
 Once the dashboard opens:
 
-1. Click **Settings** in the nav bar
-2. Enter your **Gmail address** and a [Gmail App Password](https://myaccount.google.com/apppasswords)
-3. Set SMTP to `smtp.gmail.com` port `587` (pre-filled)
-4. Click **Save**
-5. Click **Import Orders** on the dashboard to pull in your Amazon purchases
-6. The app will check prices automatically every 2-4 hours (randomized to avoid detection)
+1. Click **Connect Amazon** on the dashboard. A browser window opens - sign in to Amazon and tick "Keep me signed in". The tracker never sees your password.
+2. Click **Settings** and enter your **Gmail address** and a [Gmail App Password](https://myaccount.google.com/apppasswords) (SMTP `smtp.gmail.com`, port `587`, pre-filled)
+3. Click **Import Orders** on the dashboard to pull in your recent Amazon purchases
+4. The app checks prices automatically every few hours (randomized)
 
 ## How Alerts Work
 
@@ -53,9 +66,24 @@ You can set thresholds per product or globally:
 
 - **% drop** - Alert when price drops by this percentage from what you paid
 - **$ drop** - Alert when price drops by this dollar amount
-- **Target price** - Alert when price falls to or below this amount
+- **Both or either** - When an item has both a % and a $ rule, choose whether both must be met (default) or either one is enough
+- **Target price** - Alert when price falls to or below this amount (always alerts)
+- **Default rule** - Items with no rule of their own use a default drop % from Settings
 
 Alerts are sent as emails with the product name, old price, new price, percentage change, Amazon link, and optional screenshots.
+
+## Running on a NAS or server (optional)
+
+Set `APT_SERVER=1` to run without a tray or browser pop-up (Docker, NAS). Other settings:
+
+| Variable | What it does |
+|----------|--------------|
+| `APT_DATA_DIR` | Folder for the database, screenshots and Amazon sign-in (use a volume) |
+| `APT_PORT` / `APT_HOST` | Port (default 8088) and address to listen on |
+| `APT_PASSWORD` | Optional password for the dashboard |
+| `APT_PUBLIC_URL` | How links in alert emails reach the dashboard |
+
+Sign in to Amazon on your own computer and send the sign-in to the server with `python3 amazon_price_tracker.py --connect-amazon <tracker URL> <key>` (the exact command is shown in Settings). Run it on your home network - Amazon blocks most data-center/cloud servers.
 
 ## Files
 
