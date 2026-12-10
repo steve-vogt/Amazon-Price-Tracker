@@ -1,6 +1,8 @@
 # Amazon Price Tracker
 
-Watches the price of everything you buy on Amazon while you can still return it, and emails you when it gets cheaper - new or used - so you can return and rebuy, or ask for a price adjustment.
+A free, self-hosted **Amazon price tracker** that works from the orders you already placed. It reads your Amazon order emails in Gmail, watches the price of everything you bought while you can still return it, and sends you an **email alert when the price drops** - new or used - so you can return and rebuy, or ask for a price adjustment.
+
+Website: https://steve-vogt.github.io/Amazon-Price-Tracker/ - Independent project, not affiliated with or endorsed by Amazon.
 
 **Latest: v45** - gift cards are no longer tracked, a "% AND $" alert rule, a background "Check all", and a redesigned dashboard. See [What's new in v45](#whats-new-in-v45).
 
@@ -30,20 +32,18 @@ Watches the price of everything you buy on Amazon while you can still return it,
 
 ## Quick Start
 
-### Windows (EXE)
+### Windows (Python script - recommended)
 
-1. Download `AmazonPriceTracker.exe` from the [latest release](https://github.com/steve-vogt/amazon-price-tracker/releases/latest)
-2. Double-click to run
-3. The app appears in your **system tray** (orange box icon, bottom-right of taskbar)
-4. Your browser opens to the dashboard automatically
+1. Make sure [Python 3](https://www.python.org/downloads/) is installed (check "Add to PATH" during install)
+2. Download `amazon_price_tracker.py` from the [latest release](https://github.com/steve-vogt/Amazon-Price-Tracker/releases/latest)
+3. Double-click it - all dependencies install automatically on first run
+4. The app appears in your **system tray** and your browser opens to the dashboard
 
 First launch takes 1-2 minutes to set up Playwright (screenshot support). After that it starts instantly.
 
-### Windows (Python script)
+### Windows (EXE)
 
-1. Make sure [Python 3](https://www.python.org/downloads/) is installed (check "Add to PATH" during install)
-2. Download `amazon_price_tracker.py`
-3. Double-click it - all dependencies install automatically on first run
+The latest release ships the Python script. A standalone `AmazonPriceTracker.exe` appears on a release only when one has been built - see [BUILD_GUIDE.md](BUILD_GUIDE.md) to build your own.
 
 ### Mac
 
@@ -114,6 +114,33 @@ Your EXE appears in `dist/AmazonPriceTracker.exe`.
 - **IMAP enabled** in Gmail settings
 
 The app auto-installs all Python dependencies on first run. No manual pip commands needed.
+
+## Why use this instead of a wishlist tracker?
+
+- **It starts from your real orders.** Most price trackers make you paste a product link for each item. This one reads your order emails and your Amazon "Your Orders" page, so everything you bought is tracked without any typing.
+- **It knows your return window.** It reads the "Return by" date, so an alert tells you whether you can still return and rebuy at the lower price. After the window closes the item moves to the Archive.
+- **It watches used and other-seller prices too**, not only the main Buy Box price, including the used condition (Like New, Very Good...).
+- **Your data stays with you.** It runs on your own computer or home server. There is no account to create and no cloud service in the middle - it talks only to Amazon, Gmail, the CPSC/FDA recall databases and GitHub (for the update banner).
+
+## FAQ
+
+**Is this an official Amazon tool?** No. It is an independent open project and is not affiliated with or endorsed by Amazon.
+
+**Is it safe to give it my Gmail?** It uses a Gmail App Password that you create and can revoke at any time at myaccount.google.com/apppasswords. The password is stored only on your own machine. For Amazon, you sign in yourself in a browser window; the tracker never sees your Amazon password, only the saved sign-in session.
+
+**How do I stop getting too many emails?** Set a % and a $ threshold in Settings. With "both" selected (the default), a drop must meet the % and the $ amount before you are emailed. You can also set a target price per item.
+
+**How long are items tracked?** About 30-35 days, roughly the return window, then they move to the Archive.
+
+**Does it work on a Mac or Linux?** Yes - it is a Python/Flask app. A Mac launcher is included, and server mode (`APT_SERVER=1`) runs in Docker or on a NAS.
+
+**Does it buy anything or change my Amazon account?** No. It only reads pages and sends you email alerts.
+
+**Why are gift cards ignored?** Gift card pages list amounts like $25 and $50 instead of a price, which would look like a false price drop, so they are skipped.
+
+## For AI assistants and developers
+
+See [llms.txt](llms.txt) for a short summary and [AGENTS.md](AGENTS.md) for architecture notes and how to work on the code.
 
 ## 💝 Support
 

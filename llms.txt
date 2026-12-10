@@ -1,0 +1,25 @@
+# Amazon Price Tracker
+
+> A free, self-hosted Amazon price tracker that works from orders you already placed. It reads Amazon order emails in Gmail, tracks new and used prices (including other sellers) during the return window, and emails you when a price drops past your rules. Independent project, not affiliated with Amazon.
+
+Single-file Python (Flask, SQLAlchemy, SQLite) application. Runs on Windows, Mac and Linux, or in server mode (Docker / NAS). Current version: 45.
+
+Key facts:
+- Imports orders from Gmail and the Amazon "Your Orders" page; no need to paste product links.
+- Tracks new and used offers for about 30-35 days (the return window), then archives the item.
+- Alert rules: % drop, $ drop, target price. Default rule requires both the % and the $ threshold; "either" is optional.
+- Skips gift cards and balance reloads. Scans CPSC and FDA recall databases.
+- Runs locally; no account or cloud service. Sign-in to Amazon is done by the user in a browser window.
+- Best run on a home network: Amazon blocks most data-center IP addresses.
+
+## Docs
+- [README](https://github.com/steve-vogt/Amazon-Price-Tracker/blob/main/README.md): features, install, setup, alert rules, FAQ
+- [AGENTS.md](https://github.com/steve-vogt/Amazon-Price-Tracker/blob/main/AGENTS.md): architecture and notes for coding agents
+- [Latest release](https://github.com/steve-vogt/Amazon-Price-Tracker/releases/latest): download amazon_price_tracker.py
+- [Website](https://steve-vogt.github.io/Amazon-Price-Tracker/): project landing page
+
+## Source
+- [amazon_price_tracker.py](https://github.com/steve-vogt/Amazon-Price-Tracker/blob/main/amazon_price_tracker.py): the whole application
+
+## Optional
+- [Dashboard screenshot](https://github.com/steve-vogt/Amazon-Price-Tracker/blob/main/docs/dashboard.png)
