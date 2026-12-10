@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Amazon Price Tracker - free self-hosted price drop alerts for your Amazon orders</title>
+<meta name="description" content="Free, self-hosted Amazon price tracker. It reads your Amazon order emails in Gmail, tracks new and used prices during the return window, and emails you when a price drops.">
+<link rel="canonical" href="https://steve-vogt.github.io/Amazon-Price-Tracker/">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Amazon Price Tracker - price drop alerts for orders you already placed">
+<meta property="og:description" content="Free and self-hosted. Reads your Amazon order emails, tracks new and used prices during the return window, and emails you when a price drops.">
+<meta property="og:url" content="https://steve-vogt.github.io/Amazon-Price-Tracker/">
+<meta property="og:image" content="https://steve-vogt.github.io/Amazon-Price-Tracker/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://steve-vogt.github.io/Amazon-Price-Tracker/social-preview.png">
+<link rel="alternate" type="text/plain" href="https://raw.githubusercontent.com/steve-vogt/Amazon-Price-Tracker/main/llms.txt" title="llms.txt">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Amazon Price Tracker",
+  "applicationCategory": "UtilitiesApplication",
+  "operatingSystem": "Windows, macOS, Linux",
+  "description": "Free, self-hosted Amazon price tracker that imports orders from Gmail, tracks new and used prices during the return window, and emails price drop alerts.",
+  "softwareVersion": "45",
+  "url": "https://steve-vogt.github.io/Amazon-Price-Tracker/",
+  "downloadUrl": "https://github.com/steve-vogt/Amazon-Price-Tracker/releases/latest",
+  "codeRepository": "https://github.com/steve-vogt/Amazon-Price-Tracker",
+  "image": "https://steve-vogt.github.io/Amazon-Price-Tracker/social-preview.png",
+  "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"},
+  "author": {"@type": "Person", "name": "Steve Vogt", "url": "https://github.com/steve-vogt"}
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {"@type": "Question", "name": "What does Amazon Price Tracker do?",
+     "acceptedAnswer": {"@type": "Answer", "text": "It reads your Amazon order emails in Gmail and your Amazon Your Orders page, watches the new and used prices of everything you bought while you can still return it, and emails you when a price drops past your rules."}},
+    {"@type": "Question", "name": "Is it free?",
+     "acceptedAnswer": {"@type": "Answer", "text": "Yes. It is free and open source, and runs on your own computer or home server."}},
+    {"@type": "Question", "name": "Is it safe to give it my Gmail?",
+     "acceptedAnswer": {"@type": "Answer", "text": "It uses a Gmail App Password that you create and can revoke at any time. For Amazon, you sign in yourself in a browser window; the tracker never sees your Amazon password."}},
+    {"@type": "Question", "name": "How do I avoid too many alert emails?",
+     "acceptedAnswer": {"@type": "Answer", "text": "Set a percent drop and a dollar drop in Settings. By default a price drop must meet both before you are emailed. You can also set a target price per item."}},
+    {"@type": "Question", "name": "How long are items tracked?",
+     "acceptedAnswer": {"@type": "Answer", "text": "About 30 to 35 days, roughly the return window, then they move to the Archive."}},
+    {"@type": "Question", "name": "Is it affiliated with Amazon?",
+     "acceptedAnswer": {"@type": "Answer", "text": "No. It is an independent project and is not affiliated with or endorsed by Amazon."}}
+  ]
+}
+</script>
+<style>
+:root{--o:#ea580c;--t:#1f2937;--m:#6b7280;--bg:#fff7ed}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.6 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--t);background:#fff}
+.w{max-width:960px;margin:0 auto;padding:0 20px}
+header{background:var(--bg);padding:56px 0 40px;border-bottom:1px solid #fde7d2}
+h1{font-size:clamp(2rem,5vw,3rem);line-height:1.15;margin:0 0 12px}
+h1 span{color:var(--o)}
+.lead{font-size:1.2rem;color:#374151;max-width:640px}
+.btn{display:inline-block;margin:16px 10px 0 0;padding:12px 20px;border-radius:8px;font-weight:600;text-decoration:none}
+.p{background:var(--o);color:#fff}.s{border:1px solid var(--o);color:var(--o)}
+h2{margin:40px 0 12px}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.c{border:1px solid #e5e7eb;border-radius:10px;padding:16px}
+.c h3{margin:0 0 6px;font-size:1.05rem}
+img{max-width:100%;height:auto;border:1px solid #e5e7eb;border-radius:10px}
+details{border-bottom:1px solid #e5e7eb;padding:10px 0}summary{cursor:pointer;font-weight:600}
+footer{margin:48px 0;color:var(--m);font-size:.9rem}
+a{color:var(--o)}
+</style>
+</head>
+<body>
+<header><div class="w">
+<h1>Amazon <span>Price Tracker</span></h1>
+<p class="lead">Free, self-hosted price drop alerts for the orders you already placed. It reads your Amazon order emails, tracks new and used prices while you can still return the item, and emails you when it gets cheaper.</p>
+<a class="btn p" href="https://github.com/steve-vogt/Amazon-Price-Tracker/releases/latest">Download v45</a>
+<a class="btn s" href="https://github.com/steve-vogt/Amazon-Price-Tracker">View on GitHub</a>
+</div></header>
+<main class="w">
+<h2>How it works</h2>
+<div class="g">
+<div class="c"><h3>1. Finds your orders</h3><p>Reads Amazon order emails in Gmail and your Amazon Your Orders page. No product links to paste.</p></div>
+<div class="c"><h3>2. Watches the prices</h3><p>Checks new and used offers, including other sellers and the used condition, every few hours.</p></div>
+<div class="c"><h3>3. Emails you the drop</h3><p>Alerts include what you paid, the new price and your return deadline, so you can return and rebuy.</p></div>
+</div>
+<h2>Features</h2>
+<ul>
+<li>Alert rules by percent drop, dollar drop or target price, with a "both percent AND dollar" option so tiny drops do not email you</li>
+<li>Knows your return deadline and archives items when the window closes</li>
+<li>Skips gift cards and balance reloads</li>
+<li>Recall monitoring against CPSC and FDA databases</li>
+<li>Optional daily brief of what is cheaper than you paid</li>
+<li>Runs on Windows, Mac and Linux, or in Docker and on a NAS with server mode</li>
+<li>Your data stays on your own machine; no account to create</li>
+</ul>
+<h2>Screenshot</h2>
+<img src="dashboard.png" alt="Amazon Price Tracker dashboard showing tracked orders, new and used prices, price history charts and potential savings" width="680">
+<h2>FAQ</h2>
+<details><summary>Is it free?</summary><p>Yes. It is free and open source, and runs on your own computer or home server.</p></details>
+<details><summary>Is it safe to give it my Gmail?</summary><p>It uses a Gmail App Password that you create and can revoke at any time. For Amazon, you sign in yourself in a browser window; the tracker never sees your Amazon password.</p></details>
+<details><summary>How do I avoid too many alert emails?</summary><p>Set a percent drop and a dollar drop in Settings. By default a drop must meet both before you are emailed. You can also set a target price per item.</p></details>
+<details><summary>How long are items tracked?</summary><p>About 30 to 35 days, roughly the return window, then they move to the Archive.</p></details>
+<details><summary>Is it affiliated with Amazon?</summary><p>No. It is an independent project and is not affiliated with or endorsed by Amazon.</p></details>
+</main>
+<footer><div class="w">Amazon Price Tracker is an independent open project, not affiliated with or endorsed by Amazon. Amazon is a trademark of Amazon.com, Inc. - <a href="https://github.com/steve-vogt/Amazon-Price-Tracker/blob/main/README.md">README</a> - <a href="https://raw.githubusercontent.com/steve-vogt/Amazon-Price-Tracker/main/llms.txt">llms.txt</a></div></footer>
+</body>
+</html>
